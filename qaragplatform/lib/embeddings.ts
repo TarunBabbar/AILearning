@@ -1,3 +1,5 @@
+import { DEFAULT_MODEL } from './openrouter'
+
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1'
 
 export const EMBEDDING_DIM = 1536
@@ -23,6 +25,7 @@ export async function getEmbeddingsBatch(texts: string[], provider?: EmbeddingPr
 
 async function promptBasedEmbedding(text: string): Promise<number[]> {
   const apiKey = process.env.OPENROUTER_API_KEY || ''
+  const model = process.env.EMBEDDING_PROMPT_MODEL || DEFAULT_MODEL
 
   const res = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
     method: 'POST',
@@ -33,7 +36,7 @@ async function promptBasedEmbedding(text: string): Promise<number[]> {
       'X-Title': 'QA RAG Platform',
     },
     body: JSON.stringify({
-      model: 'nvidia/nemotron-3-super-120b-a12b:free',
+      model,
       messages: [
         {
           role: 'system',

@@ -5,12 +5,30 @@ export interface ChatMessage {
   content: string
 }
 
+// Ordered: the first entry is the default (see DEFAULT_MODEL). Slugs rotate on
+// OpenRouter, so these were checked against the live free list; a plain instruct
+// model leads because reasoning models can spend the whole token budget on hidden
+// reasoning and return no answer at all.
+export const FREE_MODELS = [
+  { id: 'google/gemma-4-26b-a4b-it:free', name: 'Google Gemma 4 26B', description: 'Fast general instruct model - best default for RAG Q&A' },
+  { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B', description: 'Dense 31B general instruct model' },
+  { id: 'z-ai/glm-5.3:free', name: 'GLM 5.3', description: 'Strong general model for Q&A and citations' },
+  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning', description: 'Fast 1M-context model' },
+  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'NVIDIA Nemotron 3 Ultra', description: '550B MoE reasoning model' },
+  { id: 'openrouter/free', name: 'Auto Free Router', description: 'Lets OpenRouter pick a free model automatically' },
+]
+
+export const DEFAULT_MODEL = FREE_MODELS[0].id
+
 export async function chatCompletion(
   messages: ChatMessage[],
-  model: string = 'nvidia/nemotron-3-super-120b-a12b:free',
+  model: string = DEFAULT_MODEL,
   temperature: number = 0.7
 ): Promise<string> {
   const apiKey = process.env.OPENROUTER_API_KEY || ''
+  // Unknown/retired slugs (e.g. an old cached browser bundle) fall back to the
+  // current default instead of failing the request.
+  const chosenModel = FREE_MODELS.some(m => m.id === model) ? model : DEFAULT_MODEL
 
   const res = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
     method: 'POST',
@@ -21,7 +39,7 @@ export async function chatCompletion(
       'X-Title': 'QA RAG Platform',
     },
     body: JSON.stringify({
-      model,
+      model: chosenModel,
       messages,
       temperature,
       max_tokens: 4096,
@@ -36,19 +54,3 @@ export async function chatCompletion(
   const data = await res.json()
   return data.choices?.[0]?.message?.content || ''
 }
-
-// Ordered: the first entry is the default (see DEFAULT_MODEL). Slugs rotate on
-// OpenRouter, so these were checked against the live free list; a plain instruct
-// model leads because reasoning models can spend the whole token budget on hidden
-// reasoning and return no answer at all.
-export const FREE_MODELS = [
-  { id: 'qwen/qwen3.8-27b:free', name: 'Qwen 3.8 27B', description: 'Strong general instruct model - best default for RAG Q&A' },
-  { id: 'inclusionai/ling-3.0-flash-sante:free', name: 'Ling 3.0 Flash', description: 'Fast hybrid-reasoning MoE, reliable citations' },
-  { id: 'cohere/north-mini-code:free', name: 'Cohere North Mini', description: 'Compact, good for code and structured answers' },
-  { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B', description: 'Dense 31B general model' },
-  { id: 'dots-studio/dots-3-note-preview:free', name: 'Dots 3 Note', description: 'Long-context document model' },
-  { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA Nemotron 3 Super', description: '120B MoE, 1M context (reasoning)' },
-  { id: 'openrouter/free', name: 'Auto Free Router', description: 'Lets OpenRouter pick a free model automatically' },
-]
-
-export const DEFAULT_MODEL = FREE_MODELS[0].id
