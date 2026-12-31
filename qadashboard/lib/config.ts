@@ -1,5 +1,16 @@
 export type ModelOption = { id: string; name: string };
 
+// Live OpenRouter free models. Used when LLM_MODELS_JSON is unset and as
+// extra fallbacks when a configured free slug is delisted or rate-limited.
+export const DEFAULT_FREE_MODELS: ModelOption[] = [
+  { id: "google/gemma-4-26b-a4b-it:free", name: "Google Gemma 4 26B" },
+  { id: "google/gemma-4-31b-it:free", name: "Google Gemma 4 31B" },
+  { id: "z-ai/glm-5.3:free", name: "GLM 5.3" },
+  { id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron 3.5 Lightning" },
+  { id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "NVIDIA Nemotron 3 Ultra" },
+  { id: "openrouter/free", name: "Auto Free Router" },
+];
+
 function parseModels(raw: string | undefined): ModelOption[] {
   if (!raw) return [];
   try {
@@ -35,13 +46,19 @@ function buildConfig() {
   const scryptR = Number(process.env.SCRYPT_R || 8);
   const scryptP = Number(process.env.SCRYPT_P || 1);
 
+  const envModels = parseModels(process.env.LLM_MODELS_JSON);
+  const llmModels = [
+    ...envModels,
+    ...DEFAULT_FREE_MODELS.filter((d) => !envModels.some((e) => e.id === d.id)),
+  ];
+
   return {
     // OpenRouter
     openrouterApiKey: process.env.OPENROUTER_API_KEY || "",
     openrouterBaseUrl: process.env.OPENROUTER_BASE_URL || "",
-    // Models — entirely env-driven
-    llmModel: process.env.LLM_MODEL || "",
-    llmModels: parseModels(process.env.LLM_MODELS_JSON),
+    // Models — env-driven with live free-model defaults as fallback
+    llmModel: process.env.LLM_MODEL || llmModels[0].id,
+    llmModels,
     embeddingModel: process.env.EMBEDDING_MODEL || "",
     embeddingDimensions:
       Number.isFinite(embeddingDims) && embeddingDims > 0 ? embeddingDims : 0,
