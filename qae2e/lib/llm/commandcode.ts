@@ -70,11 +70,18 @@ async function apiChat(
   opts: CcOpts & { temperature?: number; maxTokens?: number; tools?: ChatTool[]; toolChoice?: ChatCompletionOptions["toolChoice"]; signal?: AbortSignal }
 ): Promise<ChatCompletionResponse> {
   if (!cfg.commandCodeApiKey) throw new Error("COMMAND_CODE_API_KEY is not configured");
+  // Normalise keys pasted with quotes, whitespace, or a "Bearer " prefix.
+  const apiKey = cfg.commandCodeApiKey
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^Bearer\s+/i, "")
+    .trim();
+  if (!apiKey) throw new Error("COMMAND_CODE_API_KEY is not configured");
 
   const res = await fetch(`${cfg.commandCodeApiUrl}/chat/completions`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${cfg.commandCodeApiKey}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
       "CommandCode-Session-Id": randomUUID(),
     },
@@ -84,6 +91,11 @@ async function apiChat(
 
   if (!res.ok) {
     const err = await res.text().catch(() => "unknown error");
+    if (res.status === 401) {
+      throw new Error(
+        `Command Code API error 401: the deployment's COMMAND_CODE_API_KEY is missing, malformed, or invalid (${err.slice(0, 200)}). Update COMMAND_CODE_API_KEY in the environment and redeploy.`
+      );
+    }
     throw new Error(`Command Code API error ${res.status}: ${err.slice(0, 500)}`);
   }
 

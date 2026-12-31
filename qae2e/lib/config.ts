@@ -31,14 +31,28 @@ function loadDotEnv(): void {
   }
 }
 
+// Strip accidental whitespace / surrounding quotes pasted into env vars.
+function cleanValue(value: string): string {
+  let v = (value || "").trim();
+  if (
+    (v.startsWith('"') && v.endsWith('"')) ||
+    (v.startsWith("'") && v.endsWith("'"))
+  ) {
+    v = v.slice(1, -1).trim();
+  }
+  return v;
+}
+
 // Resolve a value: .env file first, then process.env (deployment), then default.
 function env(key: string, fallback = ""): string {
   loadDotEnv();
-  return cachedEnv[key] !== undefined && cachedEnv[key] !== ""
-    ? cachedEnv[key]
-    : process.env[key] !== undefined && process.env[key] !== ""
-      ? (process.env[key] as string)
-      : fallback;
+  if (cachedEnv[key] !== undefined && cachedEnv[key] !== "") return cachedEnv[key];
+  const procVal = process.env[key];
+  if (procVal !== undefined) {
+    const cleaned = cleanValue(procVal);
+    if (cleaned !== "") return cleaned;
+  }
+  return fallback;
 }
 
 export function getConfig() {
