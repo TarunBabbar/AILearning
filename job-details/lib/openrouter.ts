@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { getConfig } from "./config";
 import { createLogger, ms, type Logger } from "./logger";
 
@@ -281,6 +282,7 @@ export async function callOpenRouter(
   const deadlineMs = opts.deadlineMs;
   const baseUrl = usingCmd ? cfg.cmdBaseUrl : cfg.openrouterBaseUrl;
   const url = `${baseUrl}/chat/completions`;
+  const sessionId = usingCmd ? randomUUID() : "";
   const keyPreview = key.length > 14 ? `${key.slice(0, 11)}…${key.slice(-3)}` : "***";
   const referer = cfg.appUrl || "https://openrouter.ai";
 
@@ -319,6 +321,7 @@ export async function callOpenRouter(
           ? {
               "Content-Type": "application/json",
               Authorization: `Bearer ${key}`,
+              "CommandCode-Session-Id": sessionId,
             }
           : {
               "Content-Type": "application/json",

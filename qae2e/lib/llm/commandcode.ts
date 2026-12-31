@@ -10,6 +10,7 @@
 // The CLI path is best-effort for plain completions (tool calling unsupported).
 
 import { execFile } from "child_process";
+import { randomUUID } from "crypto";
 import { getConfig } from "../config";
 import type {
   ChatCompletionResponse,
@@ -75,6 +76,7 @@ async function apiChat(
     headers: {
       Authorization: `Bearer ${cfg.commandCodeApiKey}`,
       "Content-Type": "application/json",
+      "CommandCode-Session-Id": randomUUID(),
     },
     body: JSON.stringify(buildBody(messages, model, cfg, opts)),
     signal: opts.signal,
