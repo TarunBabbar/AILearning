@@ -27,30 +27,44 @@ export async function chatCompletion(
 ): Promise<string> {
   const apiKey = process.env.OPENROUTER_API_KEY || ''
   // Unknown/retired slugs (e.g. an old cached browser bundle) fall back to the
-  // current default instead of failing the request.
-  const chosenModel = FREE_MODELS.some(m => m.id === model) ? model : DEFAULT_MODEL
+  // current default. If a free model is rate-limited (429) or delisted (404),
+  // try the rest of the free list before giving up.
+  const requested = FREE_MODELS.some(m => m.id === model) ? model : DEFAULT_MODEL
+  const candidates = [requested, ...FREE_MODELS.map(m => m.id).filter(id => id !== requested)]
+  let lastError = 'All free models failed'
 
-  const res = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`,
-      'HTTP-Referer': 'https://qa-rag-platform.vercel.app',
-      'X-Title': 'QA RAG Platform',
-    },
-    body: JSON.stringify({
-      model: chosenModel,
-      messages,
-      temperature,
-      max_tokens: 4096,
-    }),
-  })
+  for (const candidate of candidates) {
+    try {
+      const res = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+          'HTTP-Referer': 'https://qa-rag-platform.vercel.app',
+          'X-Title': 'QA RAG Platform',
+        },
+        body: JSON.stringify({
+          model: candidate,
+          messages,
+          temperature,
+          max_tokens: 4096,
+        }),
+      })
 
-  if (!res.ok) {
-    const err = await res.text()
-    throw new Error(`OpenRouter API error ${res.status}: ${err}`)
+      if (!res.ok) {
+        const err = await res.text()
+        lastError = `OpenRouter API error ${res.status}: ${err}`
+        continue
+      }
+
+      const data = await res.json()
+      const content = data.choices?.[0]?.message?.content || ''
+      if (content.trim()) return content
+      lastError = `OpenRouter returned an empty response for ${candidate}`
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err)
+    }
   }
 
-  const data = await res.json()
-  return data.choices?.[0]?.message?.content || ''
+  throw new Error(lastError)
 }
