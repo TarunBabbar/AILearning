@@ -55,7 +55,7 @@ function buildConfig() {
   return {
     // OpenRouter
     openrouterApiKey: process.env.OPENROUTER_API_KEY || "",
-    openrouterBaseUrl: process.env.OPENROUTER_BASE_URL || "",
+    openrouterBaseUrl: process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1",
     // Models — env-driven with live free-model defaults as fallback
     llmModel: process.env.LLM_MODEL || llmModels[0].id,
     llmModels,

@@ -172,10 +172,10 @@ ${context}`;
           }
         } catch (err) {
           console.error("LLM error:", err);
+          const reason = (err instanceof Error ? err.message : String(err)).slice(0, 200);
           send({
             type: "chunk",
-            content:
-              "Sorry, I encountered an error generating the answer. Please try again or switch the model from the dropdown.",
+            content: `Sorry, I couldn't generate an answer right now (${reason}). Please try again or switch the model from the dropdown.`,
           });
         }
 
